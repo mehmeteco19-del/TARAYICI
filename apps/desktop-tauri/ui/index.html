@@ -290,7 +290,7 @@
     </div>
     <button class="icon-btn" id="btn-toggle-sidebar" title="Sekme şeridini göster/sabitle">Sekmeler</button>
     <div class="intent-wrap">
-      <input class="intent-input" id="intent-input" placeholder="Adres yaz veya hedef sor (ör: KPSS düz memurluk tarihlerini karşılaştır)..." />
+      <input class="intent-input" id="intent-input" placeholder="Site adı, adres veya arama yaz (ör: youtube, kick, kpss 2027)..." />
       <button class="icon-btn active" id="btn-go" style="height:26px;padding:0 10px;font-size:.78rem;">Git</button>
     </div>
     <button class="icon-btn" id="btn-translate-toggle" title="Otomatik Türkçe çeviri">TR</button>
@@ -779,37 +779,54 @@
     }
   }
 
+  const SITE_SHORTCUTS = {
+    "youtube": "https://www.youtube.com",
+    "yt": "https://www.youtube.com",
+    "youtube müzik": "https://music.youtube.com",
+    "youtube muzik": "https://music.youtube.com",
+    "ytm": "https://music.youtube.com",
+    "kick": "https://kick.com",
+    "twitch": "https://www.twitch.tv",
+    "github": "https://github.com",
+    "osym": "https://osym.gov.tr",
+    "ösym": "https://osym.gov.tr",
+    "edevlet": "https://turkiye.gov.tr",
+    "e-devlet": "https://turkiye.gov.tr",
+    "google": "https://www.google.com",
+    "reddit": "https://www.reddit.com"
+  };
+
   function openUrlOrIntent(raw) {
     const q = (raw || "").trim();
     if (!q) return;
+    const lower = q.toLowerCase();
     const looksLikeUrl = /^https?:\/\//i.test(q) || (!q.includes(" ") && q.includes("."));
-    if (looksLikeUrl) {
-      const fullUrl = /^https?:\/\//i.test(q) ? q : "https://" + q;
-      const existing = tabs.find((t) => t.url === fullUrl);
-      if (existing) { openTab(existing.id, true); return; }
-      const newTab = {
-        id: "tab-" + Date.now(),
-        title: domainOf(fullUrl) || fullUrl,
-        url: fullUrl,
-        type: "site",
-        sleeping: false,
-        lastActive: Date.now()
-      };
-      tabs.push(newTab);
-      openTab(newTab.id, true);
+    let fullUrl = "";
+    let tabTitle = "";
+
+    if (SITE_SHORTCUTS[lower]) {
+      fullUrl = SITE_SHORTCUTS[lower];
+      tabTitle = domainOf(fullUrl) || q;
+    } else if (looksLikeUrl) {
+      fullUrl = /^https?:\/\//i.test(q) ? q : "https://" + q;
+      tabTitle = domainOf(fullUrl) || fullUrl;
     } else {
-      const synthTab = {
-        id: "intent-" + Date.now(),
-        title: "Sentez: " + q.slice(0, 22),
-        url: "kopru://intent",
-        type: "intent",
-        query: q,
-        sleeping: false,
-        lastActive: Date.now()
-      };
-      tabs.push(synthTab);
-      openTab(synthTab.id);
+      fullUrl = "https://www.google.com/search?q=" + encodeURIComponent(q);
+      tabTitle = "Ara: " + q.slice(0, 22);
     }
+
+    const existing = tabs.find((t) => t.url === fullUrl);
+    if (existing) { openTab(existing.id, true); return; }
+    const newTab = {
+      id: "tab-" + Date.now(),
+      title: tabTitle,
+      url: fullUrl,
+      type: "site",
+      sleeping: false,
+      lastActive: Date.now()
+    };
+    tabs.push(newTab);
+    openTab(newTab.id, true);
   }
 
   function renderView() {
