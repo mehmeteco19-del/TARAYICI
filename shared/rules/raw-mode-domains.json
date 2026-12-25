@@ -1,0 +1,10 @@
+{
+  "description": "Otomatik çeviri ve DOM temizliğinden muaf tutulan siteler.",
+  "domains": [
+    "giris.turkiye.gov.tr",
+    "turkiye.gov.tr",
+    "osym.gov.tr",
+    "ais.osym.gov.tr",
+    "uyap.gov.tr"
+  ]
+}

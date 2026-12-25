@@ -1,0 +1,24 @@
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+dist/
+target/
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.exe
+*.msi
+*.AppImage
+*.deb
+
+# Gizli anahtarlar ve yerel yapılandırma
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+google-services.json
+firebase-debug.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+{
+  "description": "Ağ katmanında ve DOM seviyesinde engellenecek temel izleyici/reklam desenleri.",
+  "hosts": [
+    "doubleclick.net",
+    "googlesyndication.com",
+    "google-analytics.com",
+    "googletagmanager.com",
+    "connect.facebook.net",
+    "hotjar.com"
+  ],
+  "cookieSelectors": [
+    "#onetrust-consent-sdk",
+    ".cc-window",
+    "[id*='cookie-banner']",
+    "[class*='cookie-consent']",
+    "[aria-label*='cookie' i]"
+  ]
+}

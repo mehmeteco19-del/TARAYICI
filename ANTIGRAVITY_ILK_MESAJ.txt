@@ -1,0 +1,7 @@
+Bu depodaki `docs/project-rules.md`, `docs/architecture.md` ve `shared/schema/default-settings.json` dosyalarını oku.
+Amacımız: 8 GB RAM'li Lenovo laptopta hiç ağır yerel derleme yapmadan (derlemeleri GitHub Actions'a bırakarak) Köprü AI tarayıcısını aşamalı geliştirmek.
+
+İlk iş olarak:
+1. `node scripts/validate-shared.mjs` çalıştırıp ortak şema ve JS betiklerini doğrula.
+2. `apps/desktop-tauri/src-tauri/` için güncel kararlı Tauri 2 bağımlılık sürümlerini kilitleyip UI dosyalarını (`apps/desktop-tauri/ui/`) masaüstü penceresine bağla.
+3. Bana her adımda karmaşık terimler kullanmadan sadece "ne değişti" ve "sıradaki tek adım ne" bilgisini kısa ver.

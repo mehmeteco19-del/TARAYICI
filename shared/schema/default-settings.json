@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T04:00:00Z",
+  "appearance": {
+    "theme": "obsidian-navy",
+    "oledPureBlack": false,
+    "palette": {
+      "bgVoid": "#05070A",
+      "bgElevated": "#080B10",
+      "bgSurface": "#0B1220",
+      "bgSurfaceHover": "#0F1A2E",
+      "navy": "#1E3A8A",
+      "navyBright": "#254EDB",
+      "navyDeep": "#172554",
+      "textPrimary": "#FFFFFF",
+      "textSoft": "#CBD5E1",
+      "textMuted": "#94A3B8"
+    },
+    "fontFamily": "Plus Jakarta Sans",
+    "fontScale": 1.0,
+    "autoHideSidebar": true,
+    "warmEyeComfortOverlay": false,
+    "warmOverlayStrength": 0.15
+  },
+  "performance": {
+    "maxLiveTabs": 4,
+    "autoSleepMinutes": 5,
+    "coldSnapshotEnabled": true,
+    "blockAdsAndTrackers": true,
+    "blockAutoplayVideo": true,
+    "keepAliveDomains": [
+      "music.youtube.com"
+    ]
+  },
+  "translation": {
+    "enabledGlobally": true,
+    "targetLang": "tr",
+    "mode": "hybrid",
+    "viewportOnly": true,
+    "useLocalHashCache": true,
+    "bilingualHover": true,
+    "style": "sade",
+    "rawModeDomains": [
+      "giris.turkiye.gov.tr",
+      "turkiye.gov.tr",
+      "osym.gov.tr"
+    ]
+  },
+  "ai": {
+    "routingMode": "auto",
+    "fastModelRole": "flash-lite",
+    "deepModelRole": "reasoning",
+    "localLlmFallbackEnabled": false,
+    "localLlmEndpoint": "",
+    "requireUserApprovalForActions": true,
+    "neverSendDomains": [
+      "giris.turkiye.gov.tr"
+    ],
+    "defaultOutputLanguage": "tr"
+  },
+  "bridge": {
+    "preferLanWebRtc": true,
+    "wifiOnlyMediaUpload": true,
+    "compressVideoBeforeRelay": true,
+    "cloudRelayTtlHours": 48,
+    "maxChunkKb": 64,
+    "muteNotifications": true
+  },
+  "home": {
+    "showLastBridgeItem": true,
+    "showActiveResearchStrip": false,
+    "favorites": [
+      {
+        "id": "fav-1",
+        "title": "YouTube Müzik",
+        "url": "https://music.youtube.com",
+        "folder": "Genel"
+      },
+      {
+        "id": "fav-2",
+        "title": "ÖSYM",
+        "url": "https://osym.gov.tr",
+        "folder": "Sınav"
+      },
+      {
+        "id": "fav-3",
+        "title": "e-Devlet",
+        "url": "https://turkiye.gov.tr",
+        "folder": "Resmi"
+      },
+      {
+        "id": "fav-4",
+        "title": "GitHub",
+        "url": "https://github.com",
+        "folder": "Geliştirme"
+      }
+    ]
+  },
+  "deviceOverrides": {
+    "desktop-lenovo": {
+      "maxLiveTabs": 4,
+      "autoHideSidebar": true
+    },
+    "mobile-honor400": {
+      "maxLiveTabs": 2,
+      "autoSleepMinutes": 3,
+      "shareMenuAutoOpenBridge": false
+    }
+  }
+}

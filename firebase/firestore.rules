@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/settings/{docId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /users/{uid}/favorites/{favId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /users/{uid}/bridge_messages/{msgId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasAll(['id', 'senderDevice', 'type', 'transport', 'status', 'createdAt'])
+        && request.resource.size() <= 16384; // Büyük medya Firestore içine yazılmaz
+      allow delete: if isOwner(uid);
+    }
+
+    match /users/{uid}/webrtc_signals/{sessionId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /users/{uid}/tab_handoff/{id} {
+      allow read, write: if isOwner(uid);
+    }
+
+    match /users/{uid}/web_memory/{entryId} {
+      allow read, write: if isOwner(uid);
+    }
+
+    // Varsayılan: her şey kapalı
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

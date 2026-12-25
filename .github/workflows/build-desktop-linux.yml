@@ -1,0 +1,29 @@
+name: Ubuntu Masaüstü Derleme (Tauri)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apps/desktop-tauri/**"
+      - "shared/**"
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: WebKitGTK ve sistem bağımlılıklarını kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tauri CLI ile Linux paketi üret
+        working-directory: apps/desktop-tauri
+        run: |
+          cargo install tauri-cli --version "^2" --locked || true
+          cargo tauri build
+      - name: Çıktıyı yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: kopru-ubuntu
+          path: apps/desktop-tauri/src-tauri/target/release/bundle/**

@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kopru.local/schemas/settings.schema.json",
+  "title": "Kopru Browser Settings",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "updatedAt",
+    "appearance",
+    "performance",
+    "translation",
+    "ai",
+    "bridge",
+    "home"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 10
+    },
+    "appearance": {
+      "type": "object",
+      "required": [
+        "theme",
+        "oledPureBlack",
+        "palette",
+        "fontFamily",
+        "fontScale",
+        "autoHideSidebar",
+        "warmEyeComfortOverlay",
+        "warmOverlayStrength"
+      ],
+      "properties": {
+        "theme": {
+          "type": "string",
+          "enum": [
+            "obsidian-navy",
+            "oled-navy"
+          ]
+        },
+        "oledPureBlack": {
+          "type": "boolean"
+        },
+        "palette": {
+          "type": "object",
+          "required": [
+            "bgVoid",
+            "bgSurface",
+            "navy",
+            "navyBright",
+            "textPrimary"
+          ],
+          "properties": {
+            "bgVoid": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "bgElevated": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "bgSurface": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "bgSurfaceHover": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "navy": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "navyBright": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "navyDeep": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "textPrimary": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "textSoft": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            },
+            "textMuted": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$"
+            }
+          }
+        },
+        "fontFamily": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fontScale": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.6
+        },
+        "autoHideSidebar": {
+          "type": "boolean"
+        },
+        "warmEyeComfortOverlay": {
+          "type": "boolean"
+        },
+        "warmOverlayStrength": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.45
+        }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "required": [
+        "maxLiveTabs",
+        "autoSleepMinutes",
+        "coldSnapshotEnabled",
+        "blockAdsAndTrackers",
+        "blockAutoplayVideo",
+        "keepAliveDomains"
+      ],
+      "properties": {
+        "maxLiveTabs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "autoSleepMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "coldSnapshotEnabled": {
+          "type": "boolean"
+        },
+        "blockAdsAndTrackers": {
+          "type": "boolean"
+        },
+        "blockAutoplayVideo": {
+          "type": "boolean"
+        },
+        "keepAliveDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "translation": {
+      "type": "object",
+      "required": [
+        "enabledGlobally",
+        "targetLang",
+        "mode",
+        "viewportOnly",
+        "useLocalHashCache",
+        "bilingualHover",
+        "style",
+        "rawModeDomains"
+      ],
+      "properties": {
+        "enabledGlobally": {
+          "type": "boolean"
+        },
+        "targetLang": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 5
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "hybrid",
+            "fast",
+            "ai"
+          ]
+        },
+        "viewportOnly": {
+          "type": "boolean"
+        },
+        "useLocalHashCache": {
+          "type": "boolean"
+        },
+        "bilingualHover": {
+          "type": "boolean"
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "sade",
+            "teknik",
+            "birebir"
+          ]
+        },
+        "rawModeDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "required": [
+        "routingMode",
+        "fastModelRole",
+        "deepModelRole",
+        "localLlmFallbackEnabled",
+        "requireUserApprovalForActions",
+        "neverSendDomains",
+        "defaultOutputLanguage"
+      ],
+      "properties": {
+        "routingMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "fast-only",
+            "deep-only"
+          ]
+        },
+        "fastModelRole": {
+          "type": "string"
+        },
+        "deepModelRole": {
+          "type": "string"
+        },
+        "localLlmFallbackEnabled": {
+          "type": "boolean"
+        },
+        "localLlmEndpoint": {
+          "type": "string"
+        },
+        "requireUserApprovalForActions": {
+          "type": "boolean"
+        },
+        "neverSendDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "defaultOutputLanguage": {
+          "type": "string"
+        }
+      }
+    },
+    "bridge": {
+      "type": "object",
+      "required": [
+        "preferLanWebRtc",
+        "wifiOnlyMediaUpload",
+        "compressVideoBeforeRelay",
+        "cloudRelayTtlHours",
+        "maxChunkKb",
+        "muteNotifications"
+      ],
+      "properties": {
+        "preferLanWebRtc": {
+          "type": "boolean"
+        },
+        "wifiOnlyMediaUpload": {
+          "type": "boolean"
+        },
+        "compressVideoBeforeRelay": {
+          "type": "boolean"
+        },
+        "cloudRelayTtlHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168
+        },
+        "maxChunkKb": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 64
+        },
+        "muteNotifications": {
+          "type": "boolean"
+        }
+      }
+    },
+    "home": {
+      "type": "object",
+      "required": [
+        "showLastBridgeItem",
+        "showActiveResearchStrip",
+        "favorites"
+      ],
+      "properties": {
+        "showLastBridgeItem": {
+          "type": "boolean"
+        },
+        "showActiveResearchStrip": {
+          "type": "boolean"
+        },
+        "favorites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "url",
+              "folder"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1
+              },
+              "folder": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "deviceOverrides": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "maxLiveTabs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "autoSleepMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "autoHideSidebar": {
+            "type": "boolean"
+          },
+          "shareMenuAutoOpenBridge": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

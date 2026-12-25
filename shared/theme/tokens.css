@@ -1,0 +1,20 @@
+:root {
+  --bg-void: #05070A;
+  --bg-elevated: #080B10;
+  --surface: #0B1220;
+  --surface-hover: #0F1A2E;
+  --navy: #1E3A8A;
+  --navy-bright: #254EDB;
+  --navy-deep: #172554;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-navy: rgba(59, 130, 246, 0.28);
+  --text-primary: #FFFFFF;
+  --text-soft: #CBD5E1;
+  --text-muted: #94A3B8;
+  --font-main: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-void); }
+::-webkit-scrollbar-thumb { background: var(--navy-deep); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--navy); }

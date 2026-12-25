@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Köprü — Minimal AI Tarayıcı</title>
+<style>
+  :root {
+    --bg-void: #05070A;
+    --bg-elevated: #080B10;
+    --surface: #0B1220;
+    --surface-hover: #0F1A2E;
+    --navy: #1E3A8A;
+    --navy-bright: #254EDB;
+    --navy-deep: #172554;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-navy: rgba(59, 130, 246, 0.28);
+    --text-primary: #FFFFFF;
+    --text-soft: #CBD5E1;
+    --text-muted: #94A3B8;
+    --font-main: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-scale: 1;
+    --sidebar-w: 230px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg-void); color: var(--text-primary); font-family: var(--font-main); font-size: calc(14px * var(--font-scale)); overflow: hidden; }
+  body.oled { --bg-void: #000000; --bg-elevated: #030406; --surface: #06090F; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-void); }
+  ::-webkit-scrollbar-thumb { background: var(--navy-deep); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--navy); }
+
+  #warm-overlay {
+    position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background: rgba(255, 162, 66, 0); transition: background .2s ease;
+  }
+
+  .app { display: flex; flex-direction: column; height: 100%; }
+
+  /* Üst Niyet Çubuğu */
+  .topbar {
+    height: 54px; flex-shrink: 0; display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-subtle);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .02em;
+    padding: 6px 10px; border-radius: 8px; cursor: pointer; user-select: none;
+  }
+  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--navy-bright); box-shadow: 0 0 10px rgba(37,78,219,.7); }
+  .intent-wrap {
+    flex: 1; display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border-subtle);
+    border-radius: 10px; padding: 0 12px; height: 36px; transition: border-color .15s;
+  }
+  .intent-wrap:focus-within { border-color: var(--border-navy); }
+  .intent-input {
+    flex: 1; background: transparent; border: none; outline: none; color: var(--text-primary);
+    font-size: .95rem; font-family: inherit;
+  }
+  .intent-input::placeholder { color: var(--text-muted); }
+
+  .icon-btn {
+    height: 34px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--border-subtle);
+    background: var(--surface); color: var(--text-soft); cursor: pointer; font-family: inherit;
+    font-size: .84rem; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); border-color: var(--border-navy); }
+  .icon-btn.active { background: var(--navy); border-color: var(--border-navy); color: #fff; }
+
+  /* Gövde */
+  .workspace { flex: 1; display: flex; position: relative; min-height: 0; }
+
+  /* Sol Gizlenen Sekme Şeridi */
+  .sidebar-hover-zone {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 10px; z-index: 40;
+  }
+  .sidebar {
+    width: var(--sidebar-w); flex-shrink: 0; background: var(--bg-elevated);
+    border-right: 1px solid var(--border-subtle); display: flex; flex-direction: column;
+    padding: 12px 10px; gap: 10px; transition: transform .2s ease; z-index: 50;
+  }
+  .workspace.autohide .sidebar {
+    position: absolute; left: 0; top: 0; bottom: 0; transform: translateX(-96%);
+    box-shadow: 12px 0 30px rgba(0,0,0,.55);
+  }
+  .workspace.autohide .sidebar:hover,
+  .workspace.autohide.sidebar-peek .sidebar { transform: translateX(0); }
+
+  .sb-head { display: flex; align-items: center; justify-content: space-between; font-size: .78rem; color: var(--text-muted); padding: 0 4px; }
+  .ram-pill {
+    font-size: .72rem; padding: 2px 7px; border-radius: 999px;
+    background: var(--navy-deep); color: var(--text-soft); border: 1px solid var(--border-navy);
+  }
+  .tab-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+  .tab-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 8px;
+    border: 1px solid transparent; cursor: pointer; background: transparent; color: var(--text-soft);
+    text-align: left; width: 100%; font-family: inherit; font-size: .85rem;
+  }
+  .tab-item:hover { background: var(--surface); }
+  .tab-item.active { background: var(--surface); border-color: var(--border-navy); color: #fff; }
+  .tab-item.sleeping { opacity: .52; }
+  .tab-meta { flex: 1; min-width: 0; }
+  .tab-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-sub { font-size: .72rem; color: var(--text-muted); }
+  .tab-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 2px 4px; font-size: .85rem; }
+  .tab-close:hover { color: #fff; }
+
+  /* Ana İçerik */
+  .main { flex: 1; overflow-y: auto; padding: 28px 26px; min-width: 0; }
+  .container { max-width: 920px; margin: 0 auto; }
+
+  .home-hero { margin-bottom: 22px; }
+  .home-hero h1 { font-size: 1.55rem; font-weight: 600; margin-bottom: 6px; }
+  .home-hero p { color: var(--text-muted); font-size: .9rem; }
+
+  .last-bridge {
+    margin-bottom: 22px; padding: 12px 14px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border-navy);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .86rem;
+  }
+
+  .section-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .folders { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    padding: 4px 10px; border-radius: 999px; font-size: .78rem; cursor: pointer;
+    border: 1px solid var(--border-subtle); background: var(--surface); color: var(--text-soft);
+    font-family: inherit;
+  }
+  .chip.active { background: var(--navy); border-color: var(--border-navy); color: #fff; }
+
+  .fav-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px;
+    margin-bottom: 26px;
+  }
+  .fav-card {
+    position: relative; background: var(--surface); border: 1px solid var(--border-subtle);
+    border-radius: 12px; padding: 14px; cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .fav-card:hover { background: var(--surface-hover); border-color: var(--border-navy); }
+  .fav-icon {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--navy-deep);
+    border: 1px solid var(--border-navy); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .85rem; margin-bottom: 10px; color: #fff;
+  }
+  .fav-name { font-weight: 600; font-size: .92rem; margin-bottom: 3px; }
+  .fav-url { font-size: .75rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fav-badge {
+    display: inline-block; margin-top: 7px; font-size: .68rem; padding: 2px 6px;
+    border-radius: 6px; background: rgba(30,58,138,.45); color: var(--text-soft);
+  }
+  .fav-del {
+    position: absolute; top: 8px; right: 8px; background: none; border: none; color: var(--text-muted);
+    cursor: pointer; font-size: .82rem; padding: 2px 5px; opacity: 0;
+  }
+  .fav-card:hover .fav-del { opacity: 1; }
+  .fav-del:hover { color: #fff; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 12px;
+    padding: 18px; margin-bottom: 14px;
+  }
+  .card h2 { font-size: 1.1rem; margin-bottom: 8px; }
+  .card h3 { font-size: .96rem; margin: 14px 0 6px; color: var(--text-primary); }
+  .card p, .card li { color: var(--text-soft); line-height: 1.65; margin-bottom: 8px; }
+  .card ul { padding-left: 18px; }
+  .trans-line { padding: 4px 6px; border-radius: 6px; transition: background .12s; }
+  .trans-line:hover { background: rgba(30,58,138,.25); }
+  .notice {
+    font-size: .8rem; color: var(--text-muted); background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle); border-radius: 8px; padding: 9px 11px; margin-top: 10px;
+  }
+
+  /* Sağ Köprü Çekmecesi (Chatbox) */
+  .drawer {
+    width: 340px; flex-shrink: 0; background: var(--bg-elevated);
+    border-left: 1px solid var(--border-subtle); display: flex; flex-direction: column;
+    transition: margin-right .2s ease;
+  }
+  .drawer.hidden { display: none; }
+  .drawer-head {
+    padding: 12px 14px; border-bottom: 1px solid var(--border-subtle);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .drawer-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .msg {
+    max-width: 92%; padding: 9px 11px; border-radius: 10px; font-size: .85rem; line-height: 1.45;
+    border: 1px solid var(--border-subtle); background: var(--surface);
+  }
+  .msg.self { align-self: flex-end; background: var(--navy-deep); border-color: var(--border-navy); }
+  .msg.other { align-self: flex-start; }
+  .msg-meta { font-size: .68rem; color: var(--text-muted); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 8px; }
+  .msg img, .msg video { max-width: 100%; border-radius: 7px; margin-top: 6px; display: block; }
+  .msg-actions { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+  .mini-chip {
+    font-size: .7rem; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated); color: var(--text-soft); cursor: pointer; font-family: inherit;
+  }
+  .mini-chip:hover { border-color: var(--border-navy); color: #fff; }
+  .drawer-foot { padding: 10px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 7px; }
+  .drawer-row { display: flex; gap: 6px; align-items: center; }
+  .text-input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border-subtle); color: #fff;
+    border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: .86rem; outline: none;
+  }
+  .text-input:focus { border-color: var(--border-navy); }
+
+  /* Modal (Ayarlar / Favori Ekle) */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 200;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: min(760px, 100%); max-height: 88vh; background: var(--bg-elevated);
+    border: 1px solid var(--border-navy); border-radius: 14px; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--border-subtle);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-tabs {
+    display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border-subtle);
+    flex-wrap: wrap;
+  }
+  .modal-body { flex: 1; overflow-y: auto; padding: 18px; }
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 11px 0; border-bottom: 1px solid var(--border-subtle);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-label strong { display: block; font-size: .9rem; margin-bottom: 2px; }
+  .setting-label span { font-size: .78rem; color: var(--text-muted); }
+  select, input[type="number"] {
+    background: var(--surface); color: #fff; border: 1px solid var(--border-subtle);
+    border-radius: 7px; padding: 6px 9px; font-family: inherit;
+  }
+  textarea.domain-box {
+    width: 100%; min-height: 68px; background: var(--surface); color: #fff;
+    border: 1px solid var(--border-subtle); border-radius: 8px; padding: 8px;
+    font-family: ui-monospace, monospace; font-size: .8rem; margin-top: 6px;
+  }
+
+  /* Seçili Metin Mini Barı */
+  #sel-bar {
+    position: fixed; display: none; gap: 5px; padding: 6px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border-navy); z-index: 300;
+    box-shadow: 0 10px 28px rgba(0,0,0,.6);
+  }
+  #sel-bar button {
+    background: var(--navy-deep); color: #fff; border: none; border-radius: 6px;
+    padding: 5px 9px; font-size: .76rem; cursor: pointer; font-family: inherit;
+  }
+  #sel-bar button:hover { background: var(--navy); }
+
+  /* Okuma Modu */
+  #reader-overlay {
+    position: fixed; inset: 0; background: var(--bg-void); z-index: 250;
+    display: none; overflow-y: auto; padding: 38px 20px;
+  }
+  #reader-overlay.open { display: block; }
+  .reader-inner { max-width: 700px; margin: 0 auto; line-height: 1.75; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: var(--navy); color: #fff; padding: 8px 14px; border-radius: 999px;
+    font-size: .82rem; border: 1px solid var(--border-navy); z-index: 500;
+    display: none;
+  }
+
+  @media (max-width: 780px) {
+    .drawer { position: fixed; inset: 54px 0 0 0; width: 100%; z-index: 150; }
+    .sidebar { position: fixed; top: 54px; left: 0; bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="warm-overlay"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand" id="btn-home" title="Ana Sayfa">
+      <span class="brand-dot"></span>
+      <span>Köprü</span>
+    </div>
+    <button class="icon-btn" id="btn-toggle-sidebar" title="Sekme şeridini göster/sabitle">Sekmeler</button>
+    <div class="intent-wrap">
+      <input class="intent-input" id="intent-input" placeholder="Adres yaz veya hedef sor (ör: KPSS düz memurluk tarihlerini karşılaştır)..." />
+      <button class="icon-btn active" id="btn-go" style="height:26px;padding:0 10px;font-size:.78rem;">Git</button>
+    </div>
+    <button class="icon-btn" id="btn-translate-toggle" title="Otomatik Türkçe çeviri">TR</button>
+    <button class="icon-btn" id="btn-reader" title="Okuma Modu">Okuma</button>
+    <button class="icon-btn" id="btn-bridge" title="Telefon ↔ Bilgisayar Chatbox">Köprü</button>
+    <button class="icon-btn" id="btn-settings" title="Tüm Ayarlar">Ayarlar</button>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <div class="sidebar-hover-zone" id="sidebar-hover-zone"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-head">
+        <span>Sekmeler</span>
+        <span class="ram-pill" id="ram-pill">0/4 canlı</span>
+      </div>
+      <button class="icon-btn" id="btn-new-demo-tab" style="justify-content:center;">+ İngilizce Demo Sekme</button>
+      <div class="tab-list" id="tab-list"></div>
+      <button class="icon-btn" id="btn-sleep-idle" style="justify-content:center;font-size:.76rem;">Boştakileri Uyut (Simüle)</button>
+    </aside>
+
+    <main class="main" id="main-area">
+      <div class="container" id="view-container"></div>
+    </main>
+
+    <aside class="drawer" id="bridge-drawer">
+      <div class="drawer-head">
+        <div>
+          <strong style="font-size:.9rem;">Köprü Chatbox</strong>
+          <div style="font-size:.72rem;color:var(--text-muted);">Lenovo ↔ Honor 400 (Yerel Demo)</div>
+        </div>
+        <select id="sender-select" style="font-size:.75rem;padding:4px 6px;">
+          <option value="desktop-lenovo">Lenovo</option>
+          <option value="mobile-honor400">Honor 400</option>
+        </select>
+      </div>
+      <div class="drawer-msgs" id="bridge-msgs"></div>
+      <div class="drawer-foot">
+        <div class="drawer-row">
+          <input class="text-input" id="bridge-input" placeholder="Mesaj, link veya not yaz..." />
+          <button class="icon-btn active" id="btn-bridge-send">Gönder</button>
+        </div>
+        <div class="drawer-row" style="justify-content:space-between;">
+          <label class="icon-btn" style="font-size:.76rem;height:28px;cursor:pointer;">
+            Foto / Video Ekle
+            <input type="file" id="bridge-file" accept="image/*,video/*" style="display:none;" />
+          </label>
+          <span style="font-size:.7rem;color:var(--text-muted);" id="transport-hint">LAN WebRTC öncelikli</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Ayarlar Modalı -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <strong>Ayarlar — Tüm Kontroller</strong>
+      <button class="icon-btn" id="btn-close-settings">Kapat</button>
+    </div>
+    <div class="modal-tabs" id="settings-tabs"></div>
+    <div class="modal-body" id="settings-body"></div>
+  </div>
+</div>
+
+<!-- Favori Ekle Modalı -->
+<div class="modal-backdrop" id="fav-modal">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <strong>Sık Kullanılan Ekle</strong>
+      <button class="icon-btn" id="btn-close-fav">Kapat</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <input class="text-input" id="fav-title" placeholder="Başlık (ör: YouTube Müzik)" />
+      <input class="text-input" id="fav-url" placeholder="Adres (ör: https://music.youtube.com)" />
+      <input class="text-input" id="fav-folder" placeholder="Klasör (ör: Genel)" value="Genel" />
+      <button class="icon-btn active" id="btn-save-fav" style="justify-content:center;">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seçili Metin Mini Barı -->
+<div id="sel-bar">
+  <button data-act="Özetle">Özetle</button>
+  <button data-act="Türkçeye Çevir">Türkçeye Çevir</button>
+  <button data-act="Basitçe Anlat">Basitçe Anlat</button>
+  <button data-act="Kaydet">Kaydet</button>
+</div>
+
+<!-- Okuma Modu -->
+<div id="reader-overlay">
+  <div class="reader-inner" id="reader-inner"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  const DEFAULT_SETTINGS = {
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-25T04:00:00Z",
+  "appearance": {
+    "theme": "obsidian-navy",
+    "oledPureBlack": false,
+    "palette": {
+      "bgVoid": "#05070A",
+      "bgElevated": "#080B10",
+      "bgSurface": "#0B1220",
+      "bgSurfaceHover": "#0F1A2E",
+      "navy": "#1E3A8A",
+      "navyBright": "#254EDB",
+      "navyDeep": "#172554",
+      "textPrimary": "#FFFFFF",
+      "textSoft": "#CBD5E1",
+      "textMuted": "#94A3B8"
+    },
+    "fontFamily": "Plus Jakarta Sans",
+    "fontScale": 1.0,
+    "autoHideSidebar": true,
+    "warmEyeComfortOverlay": false,
+    "warmOverlayStrength": 0.15
+  },
+  "performance": {
+    "maxLiveTabs": 4,
+    "autoSleepMinutes": 5,
+    "coldSnapshotEnabled": true,
+    "blockAdsAndTrackers": true,
+    "blockAutoplayVideo": true,
+    "keepAliveDomains": [
+      "music.youtube.com"
+    ]
+  },
+  "translation": {
+    "enabledGlobally": true,
+    "targetLang": "tr",
+    "mode": "hybrid",
+    "viewportOnly": true,
+    "useLocalHashCache": true,
+    "bilingualHover": true,
+    "style": "sade",
+    "rawModeDomains": [
+      "giris.turkiye.gov.tr",
+      "turkiye.gov.tr",
+      "osym.gov.tr"
+    ]
+  },
+  "ai": {
+    "routingMode": "auto",
+    "fastModelRole": "flash-lite",
+    "deepModelRole": "reasoning",
+    "localLlmFallbackEnabled": false,
+    "localLlmEndpoint": "",
+    "requireUserApprovalForActions": true,
+    "neverSendDomains": [
+      "giris.turkiye.gov.tr"
+    ],
+    "defaultOutputLanguage": "tr"
+  },
+  "bridge": {
+    "preferLanWebRtc": true,
+    "wifiOnlyMediaUpload": true,
+    "compressVideoBeforeRelay": true,
+    "cloudRelayTtlHours": 48,
+    "maxChunkKb": 64,
+    "muteNotifications": true
+  },
+  "home": {
+    "showLastBridgeItem": true,
+    "showActiveResearchStrip": false,
+    "favorites": [
+      {
+        "id": "fav-1",
+        "title": "YouTube Müzik",
+        "url": "https://music.youtube.com",
+        "folder": "Genel"
+      },
+      {
+        "id": "fav-2",
+        "title": "ÖSYM",
+        "url": "https://osym.gov.tr",
+        "folder": "Sınav"
+      },
+      {
+        "id": "fav-3",
+        "title": "e-Devlet",
+        "url": "https://turkiye.gov.tr",
+        "folder": "Resmi"
+      },
+      {
+        "id": "fav-4",
+        "title": "GitHub",
+        "url": "https://github.com",
+        "folder": "Geliştirme"
+      }
+    ]
+  },
+  "deviceOverrides": {
+    "desktop-lenovo": {
+      "maxLiveTabs": 4,
+      "autoHideSidebar": true
+    },
+    "mobile-honor400": {
+      "maxLiveTabs": 2,
+      "autoSleepMinutes": 3,
+      "shareMenuAutoOpenBridge": false
+    }
+  }
+};
+  const LS_SETTINGS = "kopru_settings_v1";
+  const LS_MSGS = "kopru_bridge_msgs_v1";
+
+  function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(LS_SETTINGS);
+      if (!raw) return deepClone(DEFAULT_SETTINGS);
+      const parsed = JSON.parse(raw);
+      return Object.assign(deepClone(DEFAULT_SETTINGS), parsed);
+    } catch {
+      return deepClone(DEFAULT_SETTINGS);
+    }
+  }
+
+  let settings = loadSettings();
+  let activeFolder = "Tümü";
+  let activeSettingsTab = "appearance";
+  let currentTabId = "home";
+  let tabs = [
+    { id: "home", title: "Ana Sayfa", url: "kopru://home", type: "home", sleeping: false, lastActive: Date.now() },
+    { id: "tab-ytm", title: "YouTube Müzik", url: "https://music.youtube.com", type: "site", sleeping: false, lastActive: Date.now() - 10000 },
+    { id: "tab-demo-en", title: "Minimal Browser Design (EN)", url: "https://example.org/minimal-ai-browser", type: "demo-en", sleeping: false, lastActive: Date.now() - 5000 }
+  ];
+  let messages = (() => {
+    try {
+      const raw = localStorage.getItem(LS_MSGS);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return [
+      { id: "m1", sender: "mobile-honor400", text: "Honor 400'den örnek mesaj: KPSS başvuru tarihlerini akşam kontrol edelim.", transport: "firestore", time: "03:45" }
+    ];
+  })();
+
+  const DEMO_ARTICLE = [
+    { en: "A calm browser removes noise before it renders a page.", tr: "Sakin bir tarayıcı, sayfayı çizmeden önce gürültüyü temizler." },
+    { en: "Instead of keeping fifteen tabs alive in memory, inactive pages are saved as lightweight snapshots and unloaded completely.", tr: "On beş sekmeyi bellekte canlı tutmak yerine, kullanılmayan sayfalar hafif birer özet olarak kaydedilip bellekten tamamen kaldırılır." },
+    { en: "Automatic translation only processes visible text blocks and caches repeated phrases locally to protect both speed and API quota.", tr: "Otomatik çeviri yalnızca ekranda görünen metin bloklarını işler ve hem hızı hem API kotasını korumak için tekrar eden cümleleri yerelde önbelleğe alır." },
+    { en: "Banking and official government domains remain in raw mode so critical forms are never altered.", tr: "Bankacılık ve resmi kamu siteleri ham modda kalır; böylece kritik formlara asla dokunulmaz." }
+  ];
+
+  function el(tag, props, children) {
+    const node = document.createElement(tag);
+    if (props) {
+      for (const [k, v] of Object.entries(props)) {
+        if (k === "class") node.className = v;
+        else if (k === "style" && typeof v === "object") Object.assign(node.style, v);
+        else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
+        else node.setAttribute(k, String(v));
+      }
+    }
+    if (children != null) {
+      (Array.isArray(children) ? children : [children]).forEach((c) => {
+        if (c == null) return;
+        node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+      });
+    }
+    return node;
+  }
+
+  function showToast(text) {
+    const t = document.getElementById("toast");
+    t.textContent = text;
+    t.style.display = "block";
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
+
+  const tauriInvoke = window.__TAURI__?.core?.invoke || null;
+  const isTauriDesktop = Boolean(tauriInvoke);
+
+  function toTabRecord(t) {
+    return {
+      tab_id: t.id,
+      url: t.url,
+      title: t.title,
+      scroll_y: 0,
+      summary_bullets: [],
+      last_active_epoch_ms: t.lastActive || Date.now(),
+      sleeping: Boolean(t.sleeping)
+    };
+  }
+
+  function applySleptFromRust(sleptRecords) {
+    if (!Array.isArray(sleptRecords) || sleptRecords.length === 0) return;
+    const sleptIds = new Set(sleptRecords.map((r) => r.tab_id));
+    let changed = false;
+    tabs.forEach((t) => {
+      if (sleptIds.has(t.id) && !t.sleeping) {
+        t.sleeping = true;
+        changed = true;
+      }
+    });
+    if (changed) renderTabs();
+  }
+
+  async function syncTabToDesktop(tab) {
+    if (!tauriInvoke || !tab || tab.id === "home") return;
+    try {
+      const slept = await tauriInvoke("register_tab", { record: toTabRecord(tab) });
+      applySleptFromRust(slept);
+    } catch {}
+  }
+
+  async function syncPerformanceToDesktop() {
+    if (!tauriInvoke) return;
+    try {
+      const slept = await tauriInvoke("configure_tabs", {
+        maxLiveTabs: settings.performance.maxLiveTabs || 4,
+        autoSleepMinutes: settings.performance.autoSleepMinutes || 5,
+        keepAliveDomains: settings.performance.keepAliveDomains || []
+      });
+      applySleptFromRust(slept);
+    } catch {}
+  }
+
+  async function removeTabFromDesktop(tabId) {
+    if (!tauriInvoke || !tabId || tabId === "home") return;
+    try {
+      await tauriInvoke("remove_tab", { tabId });
+    } catch {}
+  }
+
+  function saveSettings() {
+    settings.updatedAt = new Date().toISOString();
+    localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
+    applyTheme();
+  }
+
+  function saveMessages() {
+    const textOnly = messages.filter((m) => !m.mediaUrl);
+    localStorage.setItem(LS_MSGS, JSON.stringify(textOnly.slice(-80)));
+  }
+
+  function domainOf(url) {
+    try { return new URL(url).hostname.toLowerCase(); } catch { return ""; }
+  }
+  function isInList(url, list) {
+    const h = domainOf(url);
+    return (list || []).some((d) => {
+      const clean = d.trim().toLowerCase();
+      return clean && (h === clean || h.endsWith("." + clean));
+    });
+  }
+
+  function applyTheme() {
+    document.body.classList.toggle("oled", !!settings.appearance.oledPureBlack);
+    document.documentElement.style.setProperty("--font-scale", String(settings.appearance.fontScale || 1));
+    const ws = document.getElementById("workspace");
+    ws.classList.toggle("autohide", !!settings.appearance.autoHideSidebar);
+    const warm = document.getElementById("warm-overlay");
+    const alpha = settings.appearance.warmEyeComfortOverlay ? (settings.appearance.warmOverlayStrength || 0.15) : 0;
+    warm.style.background = `rgba(255, 162, 66, ${alpha})`;
+    const trBtn = document.getElementById("btn-translate-toggle");
+    trBtn.classList.toggle("active", !!settings.translation.enabledGlobally);
+    trBtn.textContent = settings.translation.enabledGlobally ? "TR Açık" : "TR Kapalı";
+    document.getElementById("transport-hint").textContent = settings.bridge.preferLanWebRtc ? "LAN WebRTC öncelikli" : "Geçici Bulut TTL";
+    renderTabs();
+  }
+
+  function enforceLiveTabCap() {
+    const cap = settings.performance.maxLiveTabs || 4;
+    const candidates = tabs
+      .filter((t) => t.id !== "home" && !t.sleeping && !isInList(t.url, settings.performance.keepAliveDomains))
+      .sort((a, b) => a.lastActive - b.lastActive);
+    while (candidates.length > cap) {
+      const oldest = candidates.shift();
+      if (oldest.id === currentTabId) continue;
+      oldest.sleeping = true;
+      showToast(`RAM sınırı: "${oldest.title}" uyutuldu.`);
+    }
+  }
+
+  function renderTabs() {
+    const list = document.getElementById("tab-list");
+    list.innerHTML = "";
+    const liveCount = tabs.filter((t) => t.id !== "home" && !t.sleeping).length;
+    document.getElementById("ram-pill").textContent = `${liveCount}/${settings.performance.maxLiveTabs} canlı`;
+
+    tabs.forEach((t) => {
+      const isKeep = isInList(t.url, settings.performance.keepAliveDomains);
+      const isRaw = isInList(t.url, settings.translation.rawModeDomains);
+      const statusText = t.id === "home" ? "Sık Kullanılanlar" : (t.sleeping ? "Uykuda (Cold Snapshot)" : (isKeep ? "Canlı · Korunan" : (isRaw ? "Ham Mod" : "Canlı")));
+      const row = el("button", {
+        class: `tab-item ${t.id === currentTabId ? "active" : ""} ${t.sleeping ? "sleeping" : ""}`,
+        onClick: () => openTab(t.id)
+      }, [
+        el("div", { class: "tab-meta" }, [
+          el("span", { class: "tab-title" }, t.title),
+          el("span", { class: "tab-sub" }, statusText)
+        ]),
+        t.id !== "home" ? el("span", {
+          class: "tab-close",
+          title: "Kapat",
+          onClick: (e) => {
+            e.stopPropagation();
+            tabs = tabs.filter((x) => x.id !== t.id);
+            if (currentTabId === t.id) currentTabId = "home";
+            removeTabFromDesktop(t.id);
+            renderTabs(); renderView();
+          }
+        }, "×") : null
+      ]);
+      list.appendChild(row);
+    });
+  }
+
+  function openTab(id) {
+    const found = tabs.find((t) => t.id === id);
+    if (!found) return;
+    found.sleeping = false;
+    found.lastActive = Date.now();
+    currentTabId = id;
+    enforceLiveTabCap();
+    syncTabToDesktop(found);
+    renderTabs();
+    renderView();
+  }
+
+  function openUrlOrIntent(raw) {
+    const q = (raw || "").trim();
+    if (!q) return;
+    const looksLikeUrl = /^https?:\/\//i.test(q) || (!q.includes(" ") && q.includes("."));
+    if (looksLikeUrl) {
+      const fullUrl = /^https?:\/\//i.test(q) ? q : "https://" + q;
+      const existing = tabs.find((t) => t.url === fullUrl);
+      if (existing) { openTab(existing.id); return; }
+      const newTab = {
+        id: "tab-" + Date.now(),
+        title: domainOf(fullUrl) || fullUrl,
+        url: fullUrl,
+        type: "site",
+        sleeping: false,
+        lastActive: Date.now()
+      };
+      tabs.push(newTab);
+      openTab(newTab.id);
+    } else {
+      const synthTab = {
+        id: "intent-" + Date.now(),
+        title: "Sentez: " + q.slice(0, 22),
+        url: "kopru://intent",
+        type: "intent",
+        query: q,
+        sleeping: false,
+        lastActive: Date.now()
+      };
+      tabs.push(synthTab);
+      openTab(synthTab.id);
+    }
+  }
+
+  function renderView() {
+    const c = document.getElementById("view-container");
+    c.innerHTML = "";
+    const tab = tabs.find((t) => t.id === currentTabId) || tabs[0];
+
+    if (tab.type === "home") {
+      const hour = new Date().getHours();
+      const greet = hour < 6 ? "İyi geceler" : (hour < 12 ? "Günaydın" : (hour < 18 ? "İyi günler" : "İyi akşamlar"));
+      c.appendChild(el("div", { class: "home-hero" }, [
+        el("h1", null, `${greet}, Mehmet`),
+        el("p", null, "Minimalist çalışma ekranı. Tek satırda adres yaz, hedef sor veya sık kullanılanlardan aç.")
+      ]));
+
+      if (settings.home.showLastBridgeItem && messages.length > 0) {
+        const last = messages[messages.length - 1];
+        c.appendChild(el("div", { class: "last-bridge" }, [
+          el("div", null, [
+            el("strong", null, last.sender === "mobile-honor400" ? "Honor 400'den son gelen: " : "Lenovo'dan son not: "),
+            el("span", { style: { color: "var(--text-soft)" } }, last.text || last.fileName || "Medya")
+          ]),
+          el("button", {
+            class: "icon-btn",
+            onClick: () => document.getElementById("bridge-drawer").classList.remove("hidden")
+          }, "Aç")
+        ]));
+      }
+
+      const folders = ["Tümü", ...Array.from(new Set((settings.home.favorites || []).map((f) => f.folder || "Genel")))];
+      const bar = el("div", { class: "section-bar" }, [
+        el("div", { class: "folders" }, folders.map((fn) =>
+          el("button", {
+            class: `chip ${activeFolder === fn ? "active" : ""}`,
+            onClick: () => { activeFolder = fn; renderView(); }
+          }, fn)
+        )),
+        el("button", {
+          class: "icon-btn",
+          onClick: () => document.getElementById("fav-modal").classList.add("open")
+        }, "+ Sık Kullanılan Ekle")
+      ]);
+      c.appendChild(bar);
+
+      const grid = el("div", { class: "fav-grid" });
+      const shown = (settings.home.favorites || []).filter((f) => activeFolder === "Tümü" || f.folder === activeFolder);
+      shown.forEach((f) => {
+        const badge = isInList(f.url, settings.performance.keepAliveDomains)
+          ? "Korunan"
+          : (isInList(f.url, settings.translation.rawModeDomains) ? "Ham Mod" : null);
+        const card = el("div", { class: "fav-card", onClick: () => openUrlOrIntent(f.url) }, [
+          el("button", {
+            class: "fav-del",
+            title: "Kaldır",
+            onClick: (e) => {
+              e.stopPropagation();
+              settings.home.favorites = settings.home.favorites.filter((x) => x.id !== f.id);
+              saveSettings(); renderView();
+            }
+          }, "×"),
+          el("div", { class: "fav-icon" }, (f.title || "?").slice(0, 1).toUpperCase()),
+          el("div", { class: "fav-name" }, f.title),
+          el("div", { class: "fav-url" }, domainOf(f.url) || f.url),
+          badge ? el("span", { class: "fav-badge" }, badge) : null
+        ]);
+        grid.appendChild(card);
+      });
+      c.appendChild(grid);
+
+      c.appendChild(el("div", { class: "card" }, [
+        el("h2", null, "Hızlı Test Alanı"),
+        el("p", null, "Soldaki \"Minimal Browser Design (EN)\" sekmesine tıklayıp otomatik Türkçe çeviriyi, iki dilli hover özelliğini, metin seçince çıkan mini AI barını ve Okuma Modunu hemen deneyebilirsin."),
+        el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px" } }, [
+          el("button", { class: "icon-btn active", onClick: () => openTab("tab-demo-en") }, "Çeviri Demosunu Aç"),
+          el("button", { class: "icon-btn", onClick: () => openUrlOrIntent("İstanbul güncel KPSS düz memurluk şartları") }, "Niyet Çubuğu Örneği")
+        ])
+      ]));
+      return;
+    }
+
+    if (tab.type === "demo-en") {
+      const translated = settings.translation.enabledGlobally;
+      const card = el("div", { class: "card", id: "readable-article" }, [
+        el("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "10px" } }, [
+          el("h2", { style: { margin: "0" } }, translated ? "Minimal Yapay Zeka Tarayıcı Mimarisi" : "Minimal AI Browser Architecture"),
+          el("span", { class: "ram-pill" }, translated ? `Çeviri: ${settings.translation.mode.toUpperCase()} (${settings.translation.style})` : "Orijinal İngilizce")
+        ])
+      ]);
+      DEMO_ARTICLE.forEach((p) => {
+        const line = el("p", {
+          class: "trans-line",
+          title: (translated && settings.translation.bilingualHover) ? ("Orijinal: " + p.en) : ""
+        }, translated ? p.tr : p.en);
+        card.appendChild(line);
+      });
+      card.appendChild(el("div", { class: "notice" }, "İpucu: Herhangi bir cümleyi fareyle seç — yanında mini AI menüsü açılır. Hover yapınca orijinal İngilizce metni görürsün."));
+      c.appendChild(card);
+      return;
+    }
+
+    if (tab.type === "intent") {
+      c.appendChild(el("div", { class: "card", id: "readable-article" }, [
+        el("h2", null, `Sıfır-Sekme Sentez: ${tab.query}`),
+        el("p", null, "Bu ekran gerçek Tauri + Gemini API bağlantısında 4–5 kaynağı sekme açmadan arka planda okuyup tek sade sayfada birleştirir."),
+        el("h3", null, "Örnek Çıktı Yapısı"),
+        el("ul", null, [
+          el("li", null, "Kaynak metinler sadece hafif HTML olarak çekilir, Chromium belleğine sekme açılmaz."),
+          el("li", null, "Never-send domain listesindeki siteler AI'a gönderilmez."),
+          el("li", null, "Karşılaştırma sonucunda tarih, şart ve linkler kaynak etiketleriyle listelenir.")
+        ]),
+        el("div", { style: { display: "flex", gap: "8px", marginTop: "12px" } }, [
+          el("button", { class: "icon-btn active", onClick: () => {
+            messages.push({ id: "m-" + Date.now(), sender: "desktop-lenovo", text: `Sentez notu: ${tab.query}`, transport: "firestore", time: nowTime() });
+            saveMessages(); renderBridge(); showToast("Chatbox'a gönderildi.");
+          } }, "Özeti Telefona Gönder"),
+          el("button", { class: "icon-btn", onClick: () => openTab("home") }, "Ana Sayfaya Dön")
+        ])
+      ]));
+      return;
+    }
+
+    // Harici site kartı (tarayıcı önizlemesinde iframe engeline takılmamak için güvenli kart)
+    const raw = isInList(tab.url, settings.translation.rawModeDomains);
+    const keep = isInList(tab.url, settings.performance.keepAliveDomains);
+    c.appendChild(el("div", { class: "card" }, [
+      el("h2", null, tab.title),
+      el("p", { style: { color: "var(--text-muted)" } }, tab.url),
+      el("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap", margin: "10px 0" } }, [
+        el("span", { class: "ram-pill" }, raw ? "Ham Mod: Çeviri Kapalı" : "Otomatik TR Çeviri Hazır"),
+        keep ? el("span", { class: "ram-pill" }, "Korunan Sekme (Uyutulmaz)") : null
+      ]),
+      el("p", null, isTauriDesktop
+        ? "Bu sekme Köprü Tauri masaüstü penceresinde çalışıyor; dış sitelerin doğrudan gömülü açılması sonraki adımda bağlanacak."
+        : "Bu dosya tarayıcı önizleme modunda açıldığı için dış siteler doğrudan gömülmez (Tauri masaüstü ve Kotlin WebView kabuğunda gerçek site burada çalışır)."),
+      el("div", { style: { display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" } }, [
+        el("a", {
+          class: "icon-btn active", href: tab.url, target: "_blank", rel: "noopener noreferrer",
+          style: { textDecoration: "none" }
+        }, "Gerçek Tarayıcıda Aç"),
+        el("button", {
+          class: "icon-btn",
+          onClick: () => {
+            messages.push({ id: "m-" + Date.now(), sender: "desktop-lenovo", text: `Link: ${tab.url}`, transport: "firestore", time: nowTime() });
+            saveMessages(); renderBridge(); showToast("Chatbox'a eklendi.");
+          }
+        }, "Köprü Chatbox'a At")
+      ])
+    ]));
+  }
+
+  function nowTime() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function renderBridge() {
+    const box = document.getElementById("bridge-msgs");
+    box.innerHTML = "";
+    messages.forEach((m) => {
+      const isSelf = m.sender === "desktop-lenovo";
+      const wrap = el("div", { class: `msg ${isSelf ? "self" : "other"}` }, [
+        el("div", { class: "msg-meta" }, [
+          el("span", null, isSelf ? "Lenovo" : "Honor 400"),
+          el("span", null, `${m.transport} · ${m.time}`)
+        ]),
+        m.text ? el("div", null, m.text) : null,
+        m.fileName ? el("div", { style: { fontSize: ".75rem", color: "var(--text-muted)", marginTop: "4px" } }, `Dosya: ${m.fileName}`) : null
+      ]);
+      if (m.mediaUrl && m.mediaType && m.mediaType.startsWith("image/")) {
+        wrap.appendChild(el("img", { src: m.mediaUrl, alt: m.fileName || "Görsel" }));
+      } else if (m.mediaUrl && m.mediaType && m.mediaType.startsWith("video/")) {
+        wrap.appendChild(el("video", { src: m.mediaUrl, controls: "true" }));
+      }
+      const acts = el("div", { class: "msg-actions" });
+      ["Metni Çıkar", "Çevir", "Özetle", "Göreve Çevir"].forEach((label) => {
+        acts.appendChild(el("button", {
+          class: "mini-chip",
+          onClick: () => showToast(`${label} aksiyonu Gemini API bağlandığında çalışacak.`)
+        }, label));
+      });
+      wrap.appendChild(acts);
+      box.appendChild(wrap);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // Ayarlar Paneli
+  const SETTINGS_TABS = [
+    { id: "appearance", label: "Görünüm" },
+    { id: "performance", label: "RAM & Sekme" },
+    { id: "translation", label: "Çeviri" },
+    { id: "ai", label: "AI & Gizlilik" },
+    { id: "bridge", label: "Chatbox" },
+    { id: "backup", label: "Yedek" }
+  ];
+
+  function makeToggle(title, desc, checked, onChange) {
+    const cb = el("input", { type: "checkbox" });
+    cb.checked = !!checked;
+    cb.addEventListener("change", () => { onChange(cb.checked); saveSettings(); });
+    return el("div", { class: "setting-row" }, [
+      el("div", { class: "setting-label" }, [el("strong", null, title), el("span", null, desc)]),
+      cb
+    ]);
+  }
+
+  function renderSettings() {
+    const tabsBar = document.getElementById("settings-tabs");
+    tabsBar.innerHTML = "";
+    SETTINGS_TABS.forEach((st) => {
+      tabsBar.appendChild(el("button", {
+        class: `chip ${activeSettingsTab === st.id ? "active" : ""}`,
+        onClick: () => { activeSettingsTab = st.id; renderSettings(); }
+      }, st.label));
+    });
+
+    const body = document.getElementById("settings-body");
+    body.innerHTML = "";
+
+    if (activeSettingsTab === "appearance") {
+      body.appendChild(makeToggle("OLED Tam Siyah", "Arka planı #000000 seviyesine çeker.", settings.appearance.oledPureBlack, (v) => settings.appearance.oledPureBlack = v));
+      body.appendChild(makeToggle("Sol Sekme Şeridini Otomatik Gizle", "Fare kenara gelince açılır.", settings.appearance.autoHideSidebar, (v) => settings.appearance.autoHideSidebar = v));
+      body.appendChild(makeToggle("Sıcak Göz Konforu Filtresi", "Gece kullanımı için yumuşak sarı katman.", settings.appearance.warmEyeComfortOverlay, (v) => settings.appearance.warmEyeComfortOverlay = v));
+      const rng = el("input", { type: "range", min: "0.05", max: "0.35", step: "0.02", value: String(settings.appearance.warmOverlayStrength) });
+      rng.addEventListener("input", () => { settings.appearance.warmOverlayStrength = Number(rng.value); saveSettings(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Filtre Şiddeti"), el("span", null, "Göz konforu yoğunluğu")]),
+        rng
+      ]));
+      const fs = el("input", { type: "range", min: "0.9", max: "1.25", step: "0.05", value: String(settings.appearance.fontScale) });
+      fs.addEventListener("input", () => { settings.appearance.fontScale = Number(fs.value); saveSettings(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Yazı Ölçeği"), el("span", null, "Arayüz okunabilirlik boyutu")]),
+        fs
+      ]));
+    } else if (activeSettingsTab === "performance") {
+      const cap = el("input", { type: "number", min: "1", max: "12", value: String(settings.performance.maxLiveTabs), style: { width: "70px" } });
+      cap.addEventListener("change", () => { settings.performance.maxLiveTabs = Math.max(1, Math.min(12, Number(cap.value) || 4)); saveSettings(); enforceLiveTabCap(); syncPerformanceToDesktop(); renderTabs(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Maksimum Canlı Sekme"), el("span", null, "Lenovo 8 GB RAM için önerilen: 3–4")]),
+        cap
+      ]));
+      const mins = el("input", { type: "number", min: "1", max: "60", value: String(settings.performance.autoSleepMinutes), style: { width: "70px" } });
+      mins.addEventListener("change", () => { settings.performance.autoSleepMinutes = Math.max(1, Number(mins.value) || 5); saveSettings(); syncPerformanceToDesktop(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Otomatik Uyutma (dk)"), el("span", null, "Cold Snapshot ile bellekten kaldırma süresi")]),
+        mins
+      ]));
+      body.appendChild(makeToggle("Reklam ve İzleyici Engeli", "Ağ katmanında hafif temizlik.", settings.performance.blockAdsAndTrackers, (v) => settings.performance.blockAdsAndTrackers = v));
+      body.appendChild(makeToggle("Otomatik Video Oynatmayı Durdur", "Sessiz ve hafif sayfa açılışı.", settings.performance.blockAutoplayVideo, (v) => settings.performance.blockAutoplayVideo = v));
+      const ka = el("textarea", { class: "domain-box" });
+      ka.value = (settings.performance.keepAliveDomains || []).join("\n");
+      ka.addEventListener("change", () => { settings.performance.keepAliveDomains = ka.value.split("\n").map((x) => x.trim()).filter(Boolean); saveSettings(); syncPerformanceToDesktop(); });
+      body.appendChild(el("div", { style: { paddingTop: "10px" } }, [
+        el("strong", null, "Asla Uyutulmayacak Siteler (satır başına 1 domain)"),
+        ka
+      ]));
+    } else if (activeSettingsTab === "translation") {
+      body.appendChild(makeToggle("Her Sitede Otomatik Türkçe Çeviri", "Görünür alan öncelikli ve önbellekli.", settings.translation.enabledGlobally, (v) => { settings.translation.enabledGlobally = v; renderView(); }));
+      body.appendChild(makeToggle("İki Dilli Hover Modu", "Üstüne gelince orijinal İngilizceyi gösterir.", settings.translation.bilingualHover, (v) => { settings.translation.bilingualHover = v; renderView(); }));
+      const modeSel = el("select");
+      [["hybrid", "Hibrit"], ["fast", "Hızlı"], ["ai", "Sadece AI"]].forEach(([val, lbl]) => {
+        const o = el("option", { value: val }, lbl);
+        if (settings.translation.mode === val) o.selected = true;
+        modeSel.appendChild(o);
+      });
+      modeSel.addEventListener("change", () => { settings.translation.mode = modeSel.value; saveSettings(); renderView(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Çeviri Motoru"), el("span", null, "Kota ve kalite dengesi")]),
+        modeSel
+      ]));
+      const styleSel = el("select");
+      [["sade", "Sade"], ["teknik", "Teknik"], ["birebir", "Birebir"]].forEach(([val, lbl]) => {
+        const o = el("option", { value: val }, lbl);
+        if (settings.translation.style === val) o.selected = true;
+        styleSel.appendChild(o);
+      });
+      styleSel.addEventListener("change", () => { settings.translation.style = styleSel.value; saveSettings(); renderView(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Türkçe Üslubu"), el("span", null, "Çeviri tonu")]),
+        styleSel
+      ]));
+      const rawBox = el("textarea", { class: "domain-box" });
+      rawBox.value = (settings.translation.rawModeDomains || []).join("\n");
+      rawBox.addEventListener("change", () => { settings.translation.rawModeDomains = rawBox.value.split("\n").map((x) => x.trim()).filter(Boolean); saveSettings(); });
+      body.appendChild(el("div", { style: { paddingTop: "10px" } }, [
+        el("strong", null, "Ham Mod (Çeviri Yapılmayacak Siteler)"),
+        rawBox
+      ]));
+    } else if (activeSettingsTab === "ai") {
+      const rm = el("select");
+      [["auto", "Otomatik (Hafif / Derin)"], ["fast-only", "Sadece Hızlı"], ["deep-only", "Sadece Derin"]].forEach(([v, l]) => {
+        const o = el("option", { value: v }, l);
+        if (settings.ai.routingMode === v) o.selected = true;
+        rm.appendChild(o);
+      });
+      rm.addEventListener("change", () => { settings.ai.routingMode = rm.value; saveSettings(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Model Yönlendirme"), el("span", null, "Küçük işlerde kotayı korur")]),
+        rm
+      ]));
+      body.appendChild(makeToggle("İşlemler İçin Kullanıcı Onayı", "Form gönderme/indirme AI tarafından onay alınmadan yapılmaz.", settings.ai.requireUserApprovalForActions, (v) => settings.ai.requireUserApprovalForActions = v));
+      body.appendChild(makeToggle("Çevrimdışı Yerel Model Yedeği", "Varsayılan kapalı (8 GB RAM sınırı).", settings.ai.localLlmFallbackEnabled, (v) => settings.ai.localLlmFallbackEnabled = v));
+      const ns = el("textarea", { class: "domain-box" });
+      ns.value = (settings.ai.neverSendDomains || []).join("\n");
+      ns.addEventListener("change", () => { settings.ai.neverSendDomains = ns.value.split("\n").map((x) => x.trim()).filter(Boolean); saveSettings(); });
+      body.appendChild(el("div", { style: { paddingTop: "10px" } }, [
+        el("strong", null, "AI'a Asla Gönderilmeyecek Siteler"),
+        ns
+      ]));
+      body.appendChild(el("div", { class: "notice" }, "Güvenlik notu: Gemini API anahtarı bu JSON ayar dosyasının içine kaydedilmez; masaüstünde işletim sistemi kasasında, telefonda Android Keystore içinde tutulur."));
+    } else if (activeSettingsTab === "bridge") {
+      body.appendChild(makeToggle("Aynı Wi-Fi'da Doğrudan WebRTC LAN", "Foto/video buluta çıkmadan akar.", settings.bridge.preferLanWebRtc, (v) => settings.bridge.preferLanWebRtc = v));
+      body.appendChild(makeToggle("Medyayı Sadece Wi-Fi'da Yükle", "Mobil veriyi korur.", settings.bridge.wifiOnlyMediaUpload, (v) => settings.bridge.wifiOnlyMediaUpload = v));
+      body.appendChild(makeToggle("Videoyu Aktarımdan Önce Sıkıştır", "Daha hızlı aktarım, daha az yük.", settings.bridge.compressVideoBeforeRelay, (v) => settings.bridge.compressVideoBeforeRelay = v));
+      body.appendChild(makeToggle("Sessiz Bildirimler", "Gereksiz ses/uyarı kapalı.", settings.bridge.muteNotifications, (v) => settings.bridge.muteNotifications = v));
+      const ttl = el("input", { type: "number", min: "1", max: "168", value: String(settings.bridge.cloudRelayTtlHours), style: { width: "74px" } });
+      ttl.addEventListener("change", () => { settings.bridge.cloudRelayTtlHours = Math.max(1, Math.min(168, Number(ttl.value) || 48)); saveSettings(); });
+      body.appendChild(el("div", { class: "setting-row" }, [
+        el("div", { class: "setting-label" }, [el("strong", null, "Geçici Bulut Silme Süresi (saat)"), el("span", null, "Dışarıdayken atılan dosyalar için TTL")]),
+        ttl
+      ]));
+    } else if (activeSettingsTab === "backup") {
+      const exportBtn = el("button", {
+        class: "icon-btn active",
+        onClick: () => {
+          const blob = new Blob([JSON.stringify(settings, null, 2)], { type: "application/json" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "kopru-settings.json";
+          a.click();
+          showToast("JSON indirildi.");
+        }
+      }, "Ayarları JSON İndir");
+      const importInput = el("input", { type: "file", accept: "application/json", style: { display: "none" } });
+      importInput.addEventListener("change", async () => {
+        const f = importInput.files?.[0];
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          settings = Object.assign(deepClone(DEFAULT_SETTINGS), parsed);
+          saveSettings(); renderView(); renderSettings(); showToast("Ayarlar içe aktarıldı.");
+        } catch {
+          showToast("Geçersiz JSON dosyası.");
+        }
+      });
+      const importLbl = el("label", { class: "icon-btn", style: { cursor: "pointer" } }, ["JSON İçe Aktar", importInput]);
+      const resetBtn = el("button", {
+        class: "icon-btn",
+        onClick: () => {
+          settings = deepClone(DEFAULT_SETTINGS);
+          saveSettings(); renderView(); renderSettings(); showToast("Varsayılana dönüldü.");
+        }
+      }, "Varsayılanlara Dön");
+      body.appendChild(el("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" } }, [exportBtn, importLbl, resetBtn]));
+      const pre = el("pre", { style: { background: "var(--surface)", border: "1px solid var(--border-subtle)", borderRadius: "8px", padding: "10px", fontSize: ".75rem", overflowX: "auto", color: "var(--text-soft)" } }, JSON.stringify(settings, null, 2));
+      body.appendChild(pre);
+    }
+  }
+
+  // Olay Bağlantıları
+  document.getElementById("btn-home").addEventListener("click", () => openTab("home"));
+  document.getElementById("btn-go").addEventListener("click", () => {
+    openUrlOrIntent(document.getElementById("intent-input").value);
+    document.getElementById("intent-input").value = "";
+  });
+  document.getElementById("intent-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("btn-go").click();
+  });
+  document.getElementById("btn-translate-toggle").addEventListener("click", () => {
+    settings.translation.enabledGlobally = !settings.translation.enabledGlobally;
+    saveSettings(); renderView();
+  });
+  document.getElementById("btn-bridge").addEventListener("click", () => {
+    document.getElementById("bridge-drawer").classList.toggle("hidden");
+  });
+  document.getElementById("btn-toggle-sidebar").addEventListener("click", () => {
+    settings.appearance.autoHideSidebar = !settings.appearance.autoHideSidebar;
+    saveSettings();
+    showToast(settings.appearance.autoHideSidebar ? "Sol şerit otomatik gizlenir." : "Sol şerit sabitlendi.");
+  });
+  document.getElementById("sidebar-hover-zone").addEventListener("mouseenter", () => {
+    document.getElementById("workspace").classList.add("sidebar-peek");
+  });
+  document.getElementById("sidebar").addEventListener("mouseleave", () => {
+    document.getElementById("workspace").classList.remove("sidebar-peek");
+  });
+  document.getElementById("btn-new-demo-tab").addEventListener("click", () => {
+    const t = { id: "demo-" + Date.now(), title: "Demo Sayfa #" + tabs.length, url: "https://example.org/post-" + tabs.length, type: "demo-en", sleeping: false, lastActive: Date.now() };
+    tabs.push(t);
+    openTab(t.id);
+  });
+  document.getElementById("btn-sleep-idle").addEventListener("click", async () => {
+    let count = 0;
+    tabs.forEach((t) => {
+      if (t.id !== "home" && t.id !== currentTabId && !t.sleeping && !isInList(t.url, settings.performance.keepAliveDomains)) {
+        t.sleeping = true; count++;
+      }
+    });
+    if (tauriInvoke) {
+      try {
+        const slept = await tauriInvoke("sweep_idle_tabs", { nowEpochMs: Date.now() });
+        applySleptFromRust(slept);
+      } catch {}
+    }
+    renderTabs();
+    showToast(count > 0 ? `${count} sekme uykuya alındı (YouTube Müzik korundu).` : "Uyutulacak sekme yok.");
+  });
+
+  // Reader Mode
+  document.getElementById("btn-reader").addEventListener("click", () => {
+    const ov = document.getElementById("reader-overlay");
+    if (ov.classList.contains("open")) { ov.classList.remove("open"); return; }
+    const inner = document.getElementById("reader-inner");
+    inner.innerHTML = "";
+    const src = document.getElementById("readable-article") || document.getElementById("view-container");
+    inner.appendChild(el("button", { class: "icon-btn active", style: { marginBottom: "22px" }, onClick: () => ov.classList.remove("open") }, "Okuma Modunu Kapat"));
+    src.querySelectorAll("h1, h2, h3, p, li").forEach((n) => {
+      const txt = (n.textContent || "").trim();
+      if (!txt) return;
+      const tag = n.tagName.toLowerCase();
+      inner.appendChild(el(tag === "li" ? "p" : tag, { style: { color: tag.startsWith("h") ? "#fff" : "var(--text-soft)", marginBottom: "14px" } }, tag === "li" ? "• " + txt : txt));
+    });
+    ov.classList.add("open");
+  });
+
+  // Bridge Send
+  document.getElementById("btn-bridge-send").addEventListener("click", () => {
+    const inp = document.getElementById("bridge-input");
+    const text = inp.value.trim();
+    if (!text) return;
+    const sender = document.getElementById("sender-select").value;
+    messages.push({ id: "m-" + Date.now(), sender, text, transport: "firestore", time: nowTime() });
+    inp.value = "";
+    saveMessages(); renderBridge(); renderView();
+  });
+  document.getElementById("bridge-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") document.getElementById("btn-bridge-send").click();
+  });
+  document.getElementById("bridge-file").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const sender = document.getElementById("sender-select").value;
+    const url = URL.createObjectURL(file);
+    messages.push({
+      id: "m-" + Date.now(), sender, fileName: file.name, mediaUrl: url, mediaType: file.type,
+      transport: settings.bridge.preferLanWebRtc ? "webrtc-lan" : "cloud-ttl", time: nowTime()
+    });
+    renderBridge(); showToast("Medya önizlemesi eklendi (canlı sürümde P2P aktarılır).");
+    e.target.value = "";
+  });
+
+  // Modals
+  document.getElementById("btn-settings").addEventListener("click", () => {
+    renderSettings();
+    document.getElementById("settings-modal").classList.add("open");
+  });
+  document.getElementById("btn-close-settings").addEventListener("click", () => {
+    document.getElementById("settings-modal").classList.remove("open");
+  });
+  document.getElementById("btn-close-fav").addEventListener("click", () => {
+    document.getElementById("fav-modal").classList.remove("open");
+  });
+  document.getElementById("btn-save-fav").addEventListener("click", () => {
+    const title = document.getElementById("fav-title").value.trim();
+    const rawUrl = document.getElementById("fav-url").value.trim();
+    const folder = document.getElementById("fav-folder").value.trim() || "Genel";
+    if (!title || !rawUrl) { showToast("Başlık ve adres gerekli."); return; }
+    const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "https://" + rawUrl;
+    settings.home.favorites.push({ id: "fav-" + Date.now(), title, url, folder });
+    saveSettings();
+    document.getElementById("fav-title").value = "";
+    document.getElementById("fav-url").value = "";
+    document.getElementById("fav-modal").classList.remove("open");
+    renderView();
+  });
+
+  // Seçili metin mini barı
+  const selBar = document.getElementById("sel-bar");
+  document.addEventListener("mouseup", () => {
+    const sel = window.getSelection();
+    const txt = sel ? sel.toString().trim() : "";
+    if (txt.length < 4 || document.getElementById("settings-modal").classList.contains("open")) {
+      selBar.style.display = "none"; return;
+    }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    selBar.style.left = Math.max(10, Math.min(window.innerWidth - 310, rect.left)) + "px";
+    selBar.style.top = Math.max(10, rect.top - 42) + "px";
+    selBar.style.display = "flex";
+    selBar.dataset.text = txt;
+  });
+  selBar.querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const txt = selBar.dataset.text || "";
+      const act = b.dataset.act;
+      if (act === "Kaydet" || act === "Özetle") {
+        messages.push({ id: "m-" + Date.now(), sender: "desktop-lenovo", text: `[${act}] ${txt.slice(0, 140)}`, transport: "firestore", time: nowTime() });
+        saveMessages(); renderBridge();
+      }
+      showToast(`${act} seçildi (canlıda Gemini API yanıtlar).`);
+      selBar.style.display = "none";
+    });
+  });
+
+  applyTheme();
+  renderView();
+  renderBridge();
+  if (isTauriDesktop) {
+    (async () => {
+      await syncPerformanceToDesktop();
+      for (const t of tabs) {
+        if (t.id !== "home") await syncTabToDesktop(t);
+      }
+    })();
+  }
+})();
+</script>
+</body>
+</html>

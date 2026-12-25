@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bridge Message",
+  "type": "object",
+  "required": [
+    "id",
+    "senderDevice",
+    "type",
+    "createdAt",
+    "transport",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "senderDevice": {
+      "type": "string",
+      "enum": [
+        "desktop-lenovo",
+        "mobile-honor400"
+      ]
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "text",
+        "link",
+        "image",
+        "video",
+        "file",
+        "tab_handoff"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "mediaMeta": {
+      "type": "object",
+      "required": [
+        "fileName",
+        "mimeType",
+        "sizeBytes",
+        "sha256"
+      ],
+      "properties": {
+        "fileName": {
+          "type": "string"
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "relayObjectPath": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        }
+      }
+    },
+    "transport": {
+      "type": "string",
+      "enum": [
+        "firestore",
+        "webrtc-lan",
+        "cloud-ttl"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "transferring",
+        "delivered",
+        "expired",
+        "failed"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    }
+  }
+}

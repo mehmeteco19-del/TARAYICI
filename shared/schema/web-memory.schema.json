@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Web Memory Entry",
+  "type": "object",
+  "required": [
+    "id",
+    "url",
+    "title",
+    "summary",
+    "tags",
+    "savedAt",
+    "sourceDevice"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "highlight": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "savedAt": {
+      "type": "string"
+    },
+    "sourceDevice": {
+      "type": "string"
+    }
+  }
+}

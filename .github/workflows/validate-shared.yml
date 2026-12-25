@@ -1,0 +1,17 @@
+name: Ortak Şema ve Betik Kontrolü
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: JSON şema ve JS sözdizimi doğrulama
+        run: node scripts/validate-shared.mjs

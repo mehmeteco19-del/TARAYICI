@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cold Tab Snapshot",
+  "type": "object",
+  "required": [
+    "tabId",
+    "url",
+    "title",
+    "scrollY",
+    "lastActiveAt",
+    "sleeping"
+  ],
+  "properties": {
+    "tabId": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "scrollY": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "summaryBullets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "lastActiveAt": {
+      "type": "string"
+    },
+    "sleeping": {
+      "type": "boolean"
+    }
+  }
+}
