@@ -623,6 +623,19 @@
     } catch {}
   }
 
+  async function openSiteInDesktop(tab) {
+    if (!tauriInvoke || !tab || tab.type !== "site" || !/^https?:\/\//i.test(tab.url)) return;
+    try {
+      await tauriInvoke("open_site_window", {
+        tabId: tab.id,
+        url: tab.url,
+        title: tab.title || domainOf(tab.url) || tab.url
+      });
+    } catch (err) {
+      showToast("Pencere açılamadı: " + String(err));
+    }
+  }
+
   function saveSettings() {
     settings.updatedAt = new Date().toISOString();
     localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
@@ -707,7 +720,7 @@
     });
   }
 
-  function openTab(id) {
+  function openTab(id, autoOpenWindow = false) {
     const found = tabs.find((t) => t.id === id);
     if (!found) return;
     found.sleeping = false;
@@ -715,6 +728,9 @@
     currentTabId = id;
     enforceLiveTabCap();
     syncTabToDesktop(found);
+    if (autoOpenWindow && found.type === "site") {
+      openSiteInDesktop(found);
+    }
     renderTabs();
     renderView();
   }
@@ -726,7 +742,7 @@
     if (looksLikeUrl) {
       const fullUrl = /^https?:\/\//i.test(q) ? q : "https://" + q;
       const existing = tabs.find((t) => t.url === fullUrl);
-      if (existing) { openTab(existing.id); return; }
+      if (existing) { openTab(existing.id, true); return; }
       const newTab = {
         id: "tab-" + Date.now(),
         title: domainOf(fullUrl) || fullUrl,
@@ -736,7 +752,7 @@
         lastActive: Date.now()
       };
       tabs.push(newTab);
-      openTab(newTab.id);
+      openTab(newTab.id, true);
     } else {
       const synthTab = {
         id: "intent-" + Date.now(),
@@ -882,10 +898,13 @@
         keep ? el("span", { class: "ram-pill" }, "Korunan Sekme (Uyutulmaz)") : null
       ]),
       el("p", null, isTauriDesktop
-        ? "Bu sekme Köprü Tauri masaüstü penceresinde çalışıyor; dış sitelerin doğrudan gömülü açılması sonraki adımda bağlanacak."
+        ? "Bu site Köprü içinde ayrı bir gerçek web penceresinde açılır; sekmeyi kapatınca veya uyutunca pencere kapanır ve RAM serbest kalır."
         : "Bu dosya tarayıcı önizleme modunda açıldığı için dış siteler doğrudan gömülmez (Tauri masaüstü ve Kotlin WebView kabuğunda gerçek site burada çalışır)."),
       el("div", { style: { display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" } }, [
-        el("a", {
+        isTauriDesktop ? el("button", {
+          class: "icon-btn active",
+          onClick: () => openSiteInDesktop(tab)
+        }, "Site Penceresini Aç / Öne Getir") : el("a", {
           class: "icon-btn active", href: tab.url, target: "_blank", rel: "noopener noreferrer",
           style: { textDecoration: "none" }
         }, "Gerçek Tarayıcıda Aç"),
