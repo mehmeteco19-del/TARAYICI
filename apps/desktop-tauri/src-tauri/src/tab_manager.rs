@@ -79,14 +79,17 @@ impl TabManager {
 
     pub fn sweep_idle(&mut self, now_epoch_ms: u64) -> Vec<TabRecord> {
         let mut slept = Vec::new();
+        let keep_alive = &self.keep_alive_domains;
+        let auto_sleep_ms = self.auto_sleep_ms;
         for tab in self.tabs.values_mut() {
             if tab.sleeping {
                 continue;
             }
-            if self.is_keep_alive(&tab.url) {
+            let lower = tab.url.to_lowercase();
+            if keep_alive.iter().any(|d| lower.contains(&d.to_lowercase())) {
                 continue;
             }
-            if now_epoch_ms.saturating_sub(tab.last_active_epoch_ms) >= self.auto_sleep_ms {
+            if now_epoch_ms.saturating_sub(tab.last_active_epoch_ms) >= auto_sleep_ms {
                 tab.sleeping = true;
                 slept.push(tab.clone());
             }
