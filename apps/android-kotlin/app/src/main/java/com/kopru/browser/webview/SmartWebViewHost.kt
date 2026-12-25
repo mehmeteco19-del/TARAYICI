@@ -6,7 +6,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 
 /**
- * Ortak shared/scripts/*.js betiklerini assets'ten okuyup WebView'a enjekte eden ince host.
+ * Ortak shared/scripts JS betiklerini assets'ten okuyup WebView'a enjekte eden ince host.
  * Guvenlik: dosya/content erisimi kapali, rawModeDomains icinde enjeksiyon yapilmaz.
  */
 object SmartWebViewHost {
