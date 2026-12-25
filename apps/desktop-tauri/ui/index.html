@@ -623,17 +623,59 @@
     } catch {}
   }
 
-  async function openSiteInDesktop(tab) {
-    if (!tauriInvoke || !tab || tab.type !== "site" || !/^https?:\/\//i.test(tab.url)) return;
+  function isOverlayBlockingSite() {
+    const settingsOpen = document.getElementById("settings-modal").classList.contains("open");
+    const favOpen = document.getElementById("fav-modal").classList.contains("open");
+    const readerOpen = document.getElementById("reader-overlay").classList.contains("open");
+    const ws = document.getElementById("workspace");
+    const sidebarPeeking = ws.classList.contains("autohide") && ws.classList.contains("sidebar-peek");
+    return settingsOpen || favOpen || readerOpen || sidebarPeeking;
+  }
+
+  async function hideAllSiteTabs() {
+    if (!tauriInvoke) return;
     try {
-      await tauriInvoke("open_site_window", {
+      await tauriInvoke("hide_all_site_tabs");
+    } catch {}
+  }
+
+  async function syncSiteViewport(forceOpen = false) {
+    if (!tauriInvoke) return;
+    const tab = tabs.find((t) => t.id === currentTabId);
+    if (!tab || tab.type !== "site" || tab.sleeping || !/^https?:\/\//i.test(tab.url) || isOverlayBlockingSite()) {
+      await hideAllSiteTabs();
+      return;
+    }
+    const mainArea = document.getElementById("main-area");
+    if (!mainArea) return;
+    const rect = mainArea.getBoundingClientRect();
+    if (rect.width < 120 || rect.height < 120) {
+      await hideAllSiteTabs();
+      return;
+    }
+    if (!forceOpen && !tab._embeddedOnce) {
+      await hideAllSiteTabs();
+      return;
+    }
+    try {
+      await tauriInvoke("open_site_tab", {
         tabId: tab.id,
         url: tab.url,
-        title: tab.title || domainOf(tab.url) || tab.url
+        x: Math.round(rect.left),
+        y: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height)
       });
+      tab._embeddedOnce = true;
     } catch (err) {
-      showToast("Pencere açılamadı: " + String(err));
+      showToast("Sekme açılamadı: " + String(err));
     }
+  }
+
+  async function openSiteInDesktop(tab) {
+    if (!tauriInvoke || !tab || tab.type !== "site" || !/^https?:\/\//i.test(tab.url)) return;
+    tab._embeddedOnce = true;
+    await syncSiteViewport(true);
   }
 
   function saveSettings() {
@@ -728,11 +770,13 @@
     currentTabId = id;
     enforceLiveTabCap();
     syncTabToDesktop(found);
-    if (autoOpenWindow && found.type === "site") {
-      openSiteInDesktop(found);
-    }
     renderTabs();
     renderView();
+    if (autoOpenWindow && found.type === "site") {
+      openSiteInDesktop(found);
+    } else {
+      syncSiteViewport(false);
+    }
   }
 
   function openUrlOrIntent(raw) {
@@ -898,13 +942,13 @@
         keep ? el("span", { class: "ram-pill" }, "Korunan Sekme (Uyutulmaz)") : null
       ]),
       el("p", null, isTauriDesktop
-        ? "Bu site Köprü içinde ayrı bir gerçek web penceresinde açılır; sekmeyi kapatınca veya uyutunca pencere kapanır ve RAM serbest kalır."
+        ? "Bu site Köprü penceresinin içinde gömülü sekme olarak açılır; sekmeyi kapatınca veya uyutunca RAM serbest kalır."
         : "Bu dosya tarayıcı önizleme modunda açıldığı için dış siteler doğrudan gömülmez (Tauri masaüstü ve Kotlin WebView kabuğunda gerçek site burada çalışır)."),
       el("div", { style: { display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" } }, [
         isTauriDesktop ? el("button", {
           class: "icon-btn active",
           onClick: () => openSiteInDesktop(tab)
-        }, "Site Penceresini Aç / Öne Getir") : el("a", {
+        }, "Burada Sekme Olarak Aç") : el("a", {
           class: "icon-btn active", href: tab.url, target: "_blank", rel: "noopener noreferrer",
           style: { textDecoration: "none" }
         }, "Gerçek Tarayıcıda Aç"),
@@ -1144,17 +1188,21 @@
   });
   document.getElementById("btn-bridge").addEventListener("click", () => {
     document.getElementById("bridge-drawer").classList.toggle("hidden");
+    requestAnimationFrame(() => syncSiteViewport(false));
   });
   document.getElementById("btn-toggle-sidebar").addEventListener("click", () => {
     settings.appearance.autoHideSidebar = !settings.appearance.autoHideSidebar;
     saveSettings();
     showToast(settings.appearance.autoHideSidebar ? "Sol şerit otomatik gizlenir." : "Sol şerit sabitlendi.");
+    requestAnimationFrame(() => syncSiteViewport(false));
   });
   document.getElementById("sidebar-hover-zone").addEventListener("mouseenter", () => {
     document.getElementById("workspace").classList.add("sidebar-peek");
+    syncSiteViewport(false);
   });
   document.getElementById("sidebar").addEventListener("mouseleave", () => {
     document.getElementById("workspace").classList.remove("sidebar-peek");
+    syncSiteViewport(false);
   });
   document.getElementById("btn-new-demo-tab").addEventListener("click", () => {
     const t = { id: "demo-" + Date.now(), title: "Demo Sayfa #" + tabs.length, url: "https://example.org/post-" + tabs.length, type: "demo-en", sleeping: false, lastActive: Date.now() };
@@ -1175,17 +1223,18 @@
       } catch {}
     }
     renderTabs();
+    syncSiteViewport(false);
     showToast(count > 0 ? `${count} sekme uykuya alındı (YouTube Müzik korundu).` : "Uyutulacak sekme yok.");
   });
 
   // Reader Mode
   document.getElementById("btn-reader").addEventListener("click", () => {
     const ov = document.getElementById("reader-overlay");
-    if (ov.classList.contains("open")) { ov.classList.remove("open"); return; }
+    if (ov.classList.contains("open")) { ov.classList.remove("open"); syncSiteViewport(false); return; }
     const inner = document.getElementById("reader-inner");
     inner.innerHTML = "";
     const src = document.getElementById("readable-article") || document.getElementById("view-container");
-    inner.appendChild(el("button", { class: "icon-btn active", style: { marginBottom: "22px" }, onClick: () => ov.classList.remove("open") }, "Okuma Modunu Kapat"));
+    inner.appendChild(el("button", { class: "icon-btn active", style: { marginBottom: "22px" }, onClick: () => { ov.classList.remove("open"); syncSiteViewport(false); } }, "Okuma Modunu Kapat"));
     src.querySelectorAll("h1, h2, h3, p, li").forEach((n) => {
       const txt = (n.textContent || "").trim();
       if (!txt) return;
@@ -1193,6 +1242,7 @@
       inner.appendChild(el(tag === "li" ? "p" : tag, { style: { color: tag.startsWith("h") ? "#fff" : "var(--text-soft)", marginBottom: "14px" } }, tag === "li" ? "• " + txt : txt));
     });
     ov.classList.add("open");
+    syncSiteViewport(false);
   });
 
   // Bridge Send
@@ -1225,12 +1275,15 @@
   document.getElementById("btn-settings").addEventListener("click", () => {
     renderSettings();
     document.getElementById("settings-modal").classList.add("open");
+    syncSiteViewport(false);
   });
   document.getElementById("btn-close-settings").addEventListener("click", () => {
     document.getElementById("settings-modal").classList.remove("open");
+    syncSiteViewport(false);
   });
   document.getElementById("btn-close-fav").addEventListener("click", () => {
     document.getElementById("fav-modal").classList.remove("open");
+    syncSiteViewport(false);
   });
   document.getElementById("btn-save-fav").addEventListener("click", () => {
     const title = document.getElementById("fav-title").value.trim();
@@ -1274,6 +1327,7 @@
     });
   });
 
+  window.addEventListener("resize", () => syncSiteViewport(false));
   applyTheme();
   renderView();
   renderBridge();
